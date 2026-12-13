@@ -125,20 +125,6 @@ jobs:
     outputs:
       tags: ${{ steps.tags.outputs.list }}
     steps:
-      - name: Download digests
-        uses: actions/download-artifact@v8
-        with:
-          path: /tmp/digests
-          pattern: digest-*
-          merge-multiple: true
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Resolve tags
         id: tags
         env:
@@ -151,15 +137,13 @@ jobs:
           fi
           echo "list=$tags" >> $GITHUB_OUTPUT
 
-      - name: Create manifest
-        env:
-          TAGS: ${{ steps.tags.outputs.list }}
-        run: |
-          for tag in $TAGS; do
-            docker buildx imagetools create \
-              --tag ghcr.io/its-me/$REPOSITORY:$tag \
-              $(printf "ghcr.io/its-me/$REPOSITORY@sha256:%s " $(ls /tmp/digests))
-          done
+      - uses: its-me/action.image.assemble@v1
+        with:
+          image: ghcr.io/its-me/${{ env.REPOSITORY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+          pattern: digest-*
+          tags: ${{ steps.tags.outputs.list }}
 
   push-hub:
     name: Deploy to Docker Hub
